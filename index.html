@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lingo Play | Fuel Run pilot</title><style>*{box-sizing:border-box}body{margin:0;background:#101e2d;color:#fff;font:16px system-ui}header{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #526c83}h1{margin:0;font-size:clamp(19px,4vw,25px)}small{color:#d8e8f2}iframe{border:0;width:100%;height:calc(100dvh - 63px);display:block}main{min-height:60vh}.closed{padding:24px}button{padding:9px 14px;border:0;border-radius:8px;font:inherit;font-weight:700;background:#ffcf59;color:#1c2d40}header[hidden],iframe[hidden],section[hidden]{display:none}@media(max-width:480px){header{align-items:flex-start;flex-direction:column;gap:3px}iframe{height:calc(100dvh - 82px)}}</style><header><h1>Lingo Play · Fuel Run</h1><small id="qsource">Classroom pilot · Loading questions… · No sign-in</small></header><main><iframe title="Fuel Run practice game" allow="autoplay; fullscreen" allowfullscreen></iframe><section class="closed" hidden><h2 id="endTitle">You left Fuel Run</h2><p>This pilot does not send or save results to the Play platform.</p><button id="again" type="button">Open Fuel Run</button></section></main><script>
+const FALLBACK=[{id:'demo-cat',prompt:'Which animal purrs?',options:['cat','rabbit','zebra'],correct:0},{id:'demo-tiger',prompt:'Which big cat has stripes?',options:['bear','tiger','elephant'],correct:1},{id:'demo-elephant',prompt:'Which animal has a trunk?',options:['elephant','zebra','rabbit'],correct:0},{id:'demo-rabbit',prompt:'Which small animal has long ears?',options:['cat','bear','rabbit'],correct:2},{id:'demo-zebra',prompt:'Which animal looks like a horse with black and white stripes?',options:['tiger','zebra','bear'],correct:1}];
+const SUPABASE_URL='https://mtkcbdupfltluvqlxurv.supabase.co';
+const SUPABASE_KEY='sb_publishable_G3tA0u2IZfF5oR6FDiOi7Q_fv83xYz5';
+const qsource=document.getElementById('qsource');
+async function loadQuestions(){
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),8000);
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/pilot_questions?select=position,prompt,choices,correct_index&order=position',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY},signal:ctrl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const rows=await r.json();
+    if(!Array.isArray(rows)||rows.length!==5)throw new Error('unexpected row count');
+    const qs=rows.map((row,i)=>{
+      if(row.position!==i+1||typeof row.prompt!=='string'||!Array.isArray(row.choices)||row.choices.length!==3||!(row.correct_index>=0&&row.correct_index<3))throw new Error('bad row');
+      return {id:'db-q'+row.position,prompt:row.prompt,options:row.choices,correct:row.correct_index};
+    });
+    qsource.textContent='Classroom pilot · Questions loaded from the test database · No sign-in';
+    return qs;
+  }catch(e){
+    qsource.textContent='Classroom pilot · Test database unreachable; using built-in sample questions · No sign-in';
+    return FALLBACK;
+  }finally{clearTimeout(timer);}
+}
+const frame=document.querySelector('iframe'),end=document.querySelector('.closed');let questions=FALLBACK;
+function send(){if(!frame.hidden)frame.contentWindow?.postMessage({type:'lingo-wheels:init',questions},location.origin)}
+function open(){end.hidden=true;frame.hidden=false;frame.src=new URL('./fuel-run.html',location.href)}
+frame.onload=send;document.getElementById('again').onclick=open;window.addEventListener('pageshow',send);
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;switch(e.data?.type){case 'lingo-wheels:ready':send();break;case 'lingo-wheels:exit':case 'lingo-wheels:finish':document.getElementById('endTitle').textContent=e.data.type.endsWith('finish')?'Demo round complete':'You left Fuel Run';frame.hidden=true;frame.src='about:blank';end.hidden=false;break}});
+loadQuestions().then(qs=>{questions=qs;open();});
+</script></html>
